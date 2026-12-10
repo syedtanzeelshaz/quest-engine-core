@@ -7,6 +7,7 @@ from __future__ import annotations
 from ariadne.asgi import GraphQL
 
 from app.api.graphql.context_builder import build_graphql_context
+from app.api.graphql.join_request import JOIN_REQUEST_RESOLVERS
 from app.api.graphql.member import MEMBER_RESOLVERS
 from app.api.graphql.organization import ORGANIZATION_RESOLVERS
 from app.api.graphql.user import USER_RESOLVERS
@@ -17,6 +18,7 @@ from app.graphql.schema import build_schema
 executable_schema = build_schema(
     *USER_RESOLVERS,
     *MEMBER_RESOLVERS,
+    *JOIN_REQUEST_RESOLVERS,
     *ORGANIZATION_RESOLVERS,
 )
 
