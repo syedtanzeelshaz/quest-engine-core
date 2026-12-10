@@ -42,5 +42,8 @@ async def roles(
     Delegates to MemberDataLoader to batch role fetching across members and eliminate N+1 queries.
     """
     context: GraphQLContext = info.context
-    loader = context.get_loader("member_data_loader", MemberDataLoader)
+    loader = context.get_loader(
+        "member_data_loader",
+        lambda: MemberDataLoader(session_lock=context.session_lock),
+    )
     return await loader.load_roles(int(parent.id))

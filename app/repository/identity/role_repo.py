@@ -28,17 +28,6 @@ class RoleRepository(BaseRepository[Role]):
         return await self.session.scalar(stmt)
 
 
-    async def find_roles_by_member_id(self, member_id: int) -> list[Role]:
-        """Fetch all roles assigned to a member."""
-        stmt = (
-            select(Role)
-            .join(MemberRole, MemberRole.role_id == Role.id)
-            .where(MemberRole.member_id == member_id)
-        )
-        res = await self.session.scalars(stmt)
-        return list(res.all())
-
-
     async def find_roles_by_member_ids(self, member_ids: Sequence[int]) -> dict[int, list[Role]]:
         """Batch-fetch roles grouped by member_id to eliminate N+1 queries."""
         if not member_ids:

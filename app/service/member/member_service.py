@@ -96,15 +96,6 @@ class MemberService:
         return MemberMapper.to_graphql(updated_member)  # type: ignore
 
 
-    async def get_roles_for_member(self, member_id: int) -> list[RoleGraphQL]:
-        """Fetch roles for a specific member and map to GraphQL Role dataclasses."""
-        log.info("Fetching roles for memberId: %d", member_id)
-
-        roles = await self.role_repo.find_roles_by_member_id(member_id)
-
-        return RoleMapper.to_graphql_list(roles)
-
-
     async def get_roles_for_members_batch(self, member_ids: list[int]) -> dict[int, list[RoleGraphQL]]:
         """Batch-fetch roles for members and map to GraphQL Role dataclasses."""
         log.info("Fetching batch roles for %d members: %s", len(member_ids), member_ids)
