@@ -9,9 +9,17 @@ from typing import Any
 from ariadne import ObjectType, QueryType
 from graphql import GraphQLResolveInfo
 from questengine.registry import GraphConstants
-from questengine.registry.types import Member as MemberGraphQL, Role as RoleGraphQL
+from questengine.registry.types import (
+    Member as MemberGraphQL,
+    MemberFilters,
+    MemberPage,
+    MemberStatus,
+    Organization as OrganizationGraphQL,
+    Role as RoleGraphQL,
+)
 
 from app.api.graphql.member.member_data_loader import MemberDataLoader
+from app.api.graphql.organization.organization_data_loader import OrganizationDataLoader
 from app.graphql.context import GraphQLContext
 from app.service.member.factory import build_member_service
 from app.util.logger import log
@@ -32,6 +40,25 @@ async def member(
     return await service.get_member(int(id))
 
 
+@member_query.field(GraphConstants.QUERY.Members)
+async def members(
+    _obj: Any,
+    info: GraphQLResolveInfo,
+    filters: dict[str, Any] | None = None,
+) -> MemberPage:
+    """Paginated list of members filtered by organization or status."""
+    context: GraphQLContext = info.context
+    filters_dto = None
+    if filters is not None:
+        raw_status = filters.get("status")
+        filters_dto = MemberFilters(
+            orgId=filters.get("orgId"),
+            status=MemberStatus(raw_status) if raw_status is not None else None,
+            pageRequest=filters.get("pageRequest"),
+        )
+    return await build_member_service().list_members(filters=filters_dto, caller=context.caller)
+
+
 @member_type.field(GraphConstants.MEMBER.Roles)
 async def roles(
     parent: MemberGraphQL,
@@ -47,3 +74,17 @@ async def roles(
         lambda: MemberDataLoader(session_lock=context.session_lock),
     )
     return await loader.load_roles(int(parent.id))
+
+
+@member_type.field(GraphConstants.MEMBER.Organization)
+async def organization(
+    parent: MemberGraphQL,
+    info: GraphQLResolveInfo,
+) -> OrganizationGraphQL | None:
+    """Child field resolver for Member.organization (batched via OrganizationDataLoader)."""
+    context: GraphQLContext = info.context
+    loader = context.get_loader(
+        "organization_data_loader",
+        lambda: OrganizationDataLoader(session_lock=context.session_lock),
+    )
+    return await loader.load_by_member_id(int(parent.id))

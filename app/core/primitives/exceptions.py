@@ -62,3 +62,19 @@ class InvalidInputError(Exception):
 class MemberNotFoundError(Exception):
     """Raised when a member is not found by ID or other identifier."""
 
+
+class RoleNotFoundError(Exception):
+    """Raised when a role is not found by ID or name."""
+
+
+class JoinRequestNotFoundError(Exception):
+    """Raised when a join request or invitation is not found by ID."""
+
+
+class JoinRequestConflictError(Exception):
+    """Raised when a conflicting pending request exists or the user is already in an organization."""
+
+
+class InvalidStateError(Exception):
+    """Raised when an entity state transition is invalid for its current status."""
+

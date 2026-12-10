@@ -88,6 +88,38 @@ class BaseRepository(Generic[ModelType]):
         return list(res.all())
 
 
+    async def find_page(
+        self,
+        *filters: ColumnElement[bool],
+        page_number: int = 0,
+        page_size: int = 20,
+        sort_by: ColumnElement | None = None,
+        sort_order: SortOrder = SortOrder.ASC,
+    ) -> tuple[list[ModelType], int]:
+        """Fetch a paginated slice of records matching filters along with total count."""
+        safe_page = max(0, page_number)
+        safe_size = max(1, min(page_size, 100))
+
+        count_stmt = select(func.count()).select_from(self.model)
+        if filters:
+            count_stmt = count_stmt.where(*filters)
+        total_count = (await self.session.scalar(count_stmt)) or 0
+
+        if total_count == 0:
+            return [], 0
+
+        col = sort_by if sort_by is not None else self.model.id
+        order_expr = col.asc() if sort_order == SortOrder.ASC else col.desc()
+
+        stmt = select(self.model)
+        if filters:
+            stmt = stmt.where(*filters)
+        stmt = stmt.order_by(order_expr).offset(safe_page * safe_size).limit(safe_size)
+
+        res = await self.session.scalars(stmt)
+        return list(res.all()), total_count
+
+
     async def _prefetch_existing(self, objs: Sequence[ModelType]) -> None:
         """Batch-load existing records into the identity map in a single query to eliminate N+1 SELECTs."""
         ids = [

@@ -9,15 +9,34 @@ from datetime import date
 
 from questengine.registry.types import (
     Member as MemberGraphQL,
+    MemberFilters,
+    MemberPage,
+    MemberStatus,
     MemberUpdateInput,
     Role as RoleGraphQL,
 )
 
-from app.core.primitives.exceptions import MemberNotFoundError
+from app.core.primitives.exceptions import (
+    AccessDeniedError,
+    MemberNotFoundError,
+    OrganizationRequiredError,
+)
+from app.model.identity.member import Member
 from app.repository.identity.member_repo import MemberRepository
 from app.repository.identity.role_repo import RoleRepository
+from app.service.common.pagination import build_page_result, parse_page_request
 from app.service.member.mapper import MemberMapper, RoleMapper
+from app.service.user.models import CurrentUser
 from app.util.logger import log
+
+_MEMBER_SORT_COLUMNS = {
+    "id": Member.id,
+    "email": Member.email,
+    "firstName": Member.first_name,
+    "lastName": Member.last_name,
+    "status": Member.status,
+    "joinedAt": Member.joined_at,
+}
 
 
 class MemberService:
@@ -106,3 +125,50 @@ class MemberService:
             mid: RoleMapper.to_graphql_list(roles)
             for mid, roles in grouped_roles.items()
         }
+
+
+    async def get_members_by_org_ids_batch(self, org_ids: list[int]) -> dict[int, list[MemberGraphQL]]:
+        """Batch-fetch members grouped by organization ID."""
+        log.info("Fetching batch members for orgIds: %s", org_ids)
+        grouped = await self.member_repo.find_by_org_ids(org_ids)
+        return {
+            oid: MemberMapper.to_graphql_list(members)
+            for oid, members in grouped.items()
+        }
+
+
+    async def list_members(
+        self,
+        filters: MemberFilters | None = None,
+        caller: CurrentUser | None = None,
+    ) -> MemberPage:
+        """Fetch a paginated list of members optionally filtered by orgId and status."""
+        org_id = int(filters.orgId) if filters and filters.orgId is not None else None
+        status = filters.status if filters else None
+        page_request = filters.pageRequest if filters else None
+
+        if caller is not None and caller.is_customer:
+            if caller.org_id is None:
+                raise OrganizationRequiredError("An active organization is required to list members.")
+            if org_id is not None and org_id != caller.org_id:
+                raise AccessDeniedError("You can only list members of your own organization.")
+            org_id = caller.org_id
+
+        page_number, page_size, sort_col, sort_order = parse_page_request(
+            page_request,
+            sort_columns=_MEMBER_SORT_COLUMNS,
+            default_sort=Member.id,
+        )
+        members, total_count = await self.member_repo.find_page_filtered(
+            org_id=org_id,
+            status=status,
+            page_number=page_number,
+            page_size=page_size,
+            sort_by=sort_col,
+            sort_order=sort_order,
+        )
+        items = MemberMapper.to_graphql_list(members)
+        return MemberPage(
+            items=items,
+            pageResult=build_page_result(len(items), page_number, page_size, total_count),
+        )

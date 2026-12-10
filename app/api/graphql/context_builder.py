@@ -5,6 +5,8 @@ Resolves caller identity from Bearer token into the canonical CurrentUser princi
 from __future__ import annotations
 
 import logging
+from typing import Any
+
 from starlette.requests import Request
 
 from app.graphql.context import GraphQLContext
@@ -13,7 +15,7 @@ from app.service.user.factory import build_current_user_service
 logger = logging.getLogger(__name__)
 
 
-async def build_graphql_context(request: Request) -> GraphQLContext:
+async def build_graphql_context(request: Request, data: Any = None) -> GraphQLContext:
     """
     Construct GraphQLContext for each incoming GraphQL query or mutation.
     Extracts Bearer token and verifies principal into CurrentUser (with permissions pre-loaded).

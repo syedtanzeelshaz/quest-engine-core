@@ -15,6 +15,7 @@ from app.repository.identity.operator_repo import OperatorRepository
 from app.repository.identity.role_repo import RoleRepository
 from app.service.authentication.factory import get_token_service
 from app.service.user.current_user_service import CurrentUserService
+from app.service.user.user_service import UserService
 
 
 def build_current_user_service(session: AsyncSession | None = None) -> CurrentUserService:
@@ -26,3 +27,8 @@ def build_current_user_service(session: AsyncSession | None = None) -> CurrentUs
         operator_repo=OperatorRepository(session),
         role_repo=RoleRepository(session),
     )
+
+
+def build_user_service(session: AsyncSession | None = None) -> UserService:
+    """Construct a UserService wired with AppUserRepository."""
+    return UserService(user_repo=AppUserRepository(session))

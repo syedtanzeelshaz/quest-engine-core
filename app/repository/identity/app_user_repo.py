@@ -1,9 +1,10 @@
-from sqlalchemy import select
+from questengine.registry.types import UserStatus
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.primitives.enums import Experience
 from app.model.identity.app_user import AppUser
-from app.repository.base import BaseRepository
+from app.repository.base import BaseRepository, SortOrder
 
 
 class AppUserRepository(BaseRepository[AppUser]):
@@ -38,4 +39,25 @@ class AppUserRepository(BaseRepository[AppUser]):
         """Check whether a user with the given email exists."""
         stmt = select(1).select_from(AppUser).where(AppUser.email == email).limit(1)
         return (await self.session.scalar(stmt)) is not None
+
+
+    async def find_page_filtered(
+        self,
+        status: UserStatus | None = None,
+        page_number: int = 0,
+        page_size: int = 20,
+        sort_by: ColumnElement | None = None,
+        sort_order: SortOrder = SortOrder.ASC,
+    ) -> tuple[list[AppUser], int]:
+        """Fetch a paginated list of users optionally filtered by status."""
+        filters: list[ColumnElement[bool]] = []
+        if status is not None:
+            filters.append(AppUser.status == status)
+        return await self.find_page(
+            *filters,
+            page_number=page_number,
+            page_size=page_size,
+            sort_by=sort_by,
+            sort_order=sort_order,
+        )
 
